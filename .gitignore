@@ -1,0 +1,42 @@
+# Secrets and machine-specific configuration
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# Dependencies and generated builds
+**/node_modules/
+**/.next/
+**/.venv/
+**/venv/
+**/.semantic-venv/
+**/__pycache__/
+*.py[cod]
+*.tsbuildinfo
+.ruff_cache/
+.pytest_cache/
+coverage/
+htmlcov/
+# Private runtime data, models, samples and local evidence
+.run/
+.tools/
+.verify/
+var/
+samples/
+tmp/
+*.log
+*.textClipping
+.DS_Store
+# Generated presentation/demo media and exported frontend bundles
+standalone/ARTPortal.html
+standalone/ARTPortal-share/
+docs/demo-video/*.mp4
+docs/demo-video/*.wav
+docs/demo-video/*.jpg
+# Archived export and presentation snapshots (not application source)
+standalone/
+docs/demo-video/
+docs/technical-spec.html
