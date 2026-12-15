@@ -240,3 +240,38 @@ class UploadPersistenceTests(unittest.TestCase):
             self.assertTrue(issuer.called)
         self.assertEqual(self.db.certificates.count_documents({}), 1)
         self.assertEqual(fresh.json()['record_id'], first['record_id'])
+
+    def test_conflicts_flag_different_claims_for_same_issuer_id_only(self):
+        with self.official():
+            genuine=self.evaluate(secrets.token_bytes(32),self.reading())
+            copy=self.evaluate(secrets.token_bytes(32),self.reading())
+            forged=self.evaluate(secrets.token_bytes(32),self.reading(name='Different Person'))
+        alerts=self.client.get('/api/verify/conflicts').json()['alerts']
+        self.assertEqual(len(alerts),1)
+        self.assertEqual(alerts[0]['issuer_id'],'abc12345')
+        self.assertEqual({d['doc_hash'] for d in alerts[0]['documents']}, {genuine['doc_hash'],copy['doc_hash'],forged['doc_hash']})
+        self.assertEqual(self.db.certificates.count_documents({}),2)
+
+    def test_background_job_saves_files_and_retries_only_errors(self):
+        import pymupdf
+        import verification_jobs
+        with pymupdf.open() as pdf:
+            pdf.new_page()
+            content=pdf.tobytes()
+        with mock.patch('verification_jobs.start_worker'):
+            response=self.client.post('/api/verify/jobs',files=[('files',('a.pdf',content,'application/pdf')),('files',('b.pdf',content,'application/pdf'))])
+        self.assertEqual(response.status_code,202,response.text)
+        job=response.json(); self.assertEqual(len(job['files']),2)
+        self.assertEqual(self.db.job_files.files.count_documents({}),2)
+        failures=[RuntimeError('temporary outage'),{'verdict':'VERIFIED','record_id':'ABC12345','doc_hash':'0x123'}]
+        with mock.patch('verification_jobs.VerificationDecisionEngine.evaluate_document',side_effect=failures) as check:
+            verification_jobs.run_one(self.db,self.db.verification_jobs.find_one({'_id':job['id']}))
+            verification_jobs.run_one(self.db,self.db.verification_jobs.find_one({'_id':job['id']}))
+        self.assertEqual(check.call_count,2)
+        saved=self.client.get('/api/verify/jobs/'+job['id']).json()
+        self.assertEqual([item['status'] for item in saved['files']],['error','done'])
+        retry=self.client.post('/api/verify/jobs/'+job['id']+'/retry')
+        self.assertEqual(retry.status_code,200,retry.text)
+        self.assertEqual([item['status'] for item in retry.json()['files']],['queued','done'])
+        cancelled=self.client.post('/api/verify/jobs/'+job['id']+'/cancel').json()
+        self.assertEqual([item['status'] for item in cancelled['files']],['cancelled','done'])

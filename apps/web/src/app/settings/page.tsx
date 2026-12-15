@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useSettings, UserSettings, BACKGROUND_SCENES } from "@/context/SettingsContext";
 import { useToast } from "@/context/ToastContext";
+import EngineSelect from "@/components/EngineSelect";
 
 export default function SettingsPage() {
   const { settings, updateSetting, resetSettings } = useSettings();
@@ -305,6 +306,10 @@ export default function SettingsPage() {
                 </p>
               </div>
 
+              <div className="rounded-2xl border border-white/10 p-4">
+                <EngineSelect />
+              </div>
+
               <div className="space-y-3">
                 {[
                   { key: "multiPdfUpload" as const, title: "Upload multiple PDFs", detail: "Select up to 20 PDFs together. They are verified sequentially, with a separate result for every file." },
@@ -318,7 +323,7 @@ export default function SettingsPage() {
               <div className="space-y-4 text-xs font-mono">
                 <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-white/[0.08] space-y-2.5">
                   <div className="flex justify-between">
-                    <span className="text-zinc-500">OCR ENGINE</span>
+                    <span className="text-zinc-500">DEFAULT OCR ENGINE</span>
                     <span className="text-white font-bold">RapidOCR (PP-OCR on ONNX Runtime)</span>
                   </div>
                   <div className="flex justify-between">

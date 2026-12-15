@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -32,7 +32,7 @@ import { useRecords } from "@/context/RecordsContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useToast } from "@/context/ToastContext";
 import { useAuth, canManageRecords } from "@/context/AuthContext";
-import { DBRecord } from "@/lib/api";
+import { api, DBRecord, CredentialConflict } from "@/lib/api";
 import StatusBadge from "@/components/StatusBadge";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import InstitutionAssignment from "@/components/InstitutionAssignment";
@@ -208,6 +208,9 @@ export default function RecordsDatabasePage() {
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "name">("newest");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [conflicts, setConflicts] = useState<CredentialConflict[]>([]);
+  const loadConflicts = useCallback(() => { void api.getCredentialConflicts().then(data => setConflicts(data.alerts)).catch(() => {}); }, []);
+  useEffect(() => { loadConflicts(); }, [loadConflicts]);
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -244,6 +247,7 @@ export default function RecordsDatabasePage() {
 
       try {
         const res = await reverifyRecord(record);
+        loadConflicts();
         showToast(
           "Re-verification Complete",
           `Fresh status confirmed: ${res.verdict}`,
@@ -255,7 +259,7 @@ export default function RecordsDatabasePage() {
         setReverifyingId(null);
       }
     },
-    [reverifyingId, reverifyRecord, showToast]
+    [reverifyingId, reverifyRecord, showToast, loadConflicts]
   );
 
   // Memoized filter and sort calculation
@@ -307,7 +311,7 @@ export default function RecordsDatabasePage() {
 
         <div className="flex items-center gap-2.5 self-start sm:self-center flex-wrap">
           <button
-            onClick={() => refreshRecords(true)}
+            onClick={() => { void refreshRecords(true); loadConflicts(); }}
             disabled={refreshing}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 text-xs font-semibold transition-all disabled:opacity-50"
             title="Refresh database records"
@@ -325,6 +329,12 @@ export default function RecordsDatabasePage() {
           </Link>
         </div>
       </div>
+
+      {conflicts.length > 0 && <section className="rounded-2xl border border-amber-400/30 bg-amber-400/[0.05] p-5 space-y-3">
+        <h2 className="flex gap-2 items-center text-sm font-bold text-amber-300"><AlertTriangle className="w-4 h-4" /> Credential ID conflicts · {conflicts.length}</h2>
+        <p className="text-xs text-zinc-400">Different uploaded documents claim the same issuer ID with different printed names or courses. Compare their claims and issuer evidence before deciding.</p>
+        {conflicts.map(alert => <div key={`${alert.platform}:${alert.issuer_id}`} className="border-t border-white/10 pt-3 text-xs space-y-2"><strong className="text-white">{alert.platform} · {alert.issuer_id}</strong><div className="grid sm:grid-cols-2 gap-2">{alert.documents.map(doc => <div key={doc.doc_hash} className="rounded-lg bg-black/20 p-2"><p>{doc.name || "Name unread"} · {doc.course || "Course unread"}</p><p className="text-zinc-500 break-all">{doc.filename} · {doc.verdict}</p><p className="text-zinc-600 font-mono break-all">{doc.doc_hash}</p>{doc.record_id && <Link className="text-yellow-400" href={`/verify/${encodeURIComponent(doc.record_id)}`}>Inspect record</Link>}</div>)}</div></div>)}
+      </section>}
 
       {/* KPI Stats Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">

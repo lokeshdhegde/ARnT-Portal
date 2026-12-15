@@ -32,6 +32,12 @@ from decision_engine import known_file
 
 router = APIRouter()
 
+@router.get("/conflicts")
+def credential_conflicts(db: Database = Depends(get_db)):
+    from credential_conflicts import conflict_alerts
+    return conflict_alerts(db)
+
+
 FLAGGED_VERDICTS = ["TAMPERED_OR_NOT_FOUND", "NOT_FOUND", "REVOKED", "FAKE", "FORGED", "SUSPICIOUS"]
 # What the QR code on our certificates carries: the verification page link (from any host, since the
 # LAN address changes) or the bare certificate ID

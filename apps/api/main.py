@@ -22,6 +22,7 @@ import routes_institution
 import routes_ocr
 import routes_system
 import routes_verify
+import verification_jobs
 from deps import get_db
 from settings import settings
 
@@ -37,6 +38,8 @@ async def lifespan(app: FastAPI):
             db.certificates.create_index(field)
         db.certificates.create_index([("created_at", -1)])
         db.upload_documents.create_index("record_id")
+        db.upload_documents.create_index([("claimed_platform", 1), ("claimed_cert_id", 1)])
+        db.verification_jobs.create_index([("status", 1), ("created_at", 1)])
         db.institution_certificate_links.create_index("certificate_id")
         db.institution_certificate_links.create_index("institution_id")
         db.certificates.create_index("issued_document_hash", unique=True,
@@ -44,6 +47,7 @@ async def lifespan(app: FastAPI):
     except ServerSelectionTimeoutError as exc:
         raise RuntimeError("MongoDB is not reachable (MONGO_URI in .env): start MongoDB, then the API.") from exc
 
+    verification_jobs.start_worker(db)
     log.info("Blockchain: %s", blockchain.chain_status())
     yield
 
@@ -87,6 +91,7 @@ app.include_router(routes_institution.router, prefix="/api/institutions", includ
 app.include_router(routes_certificate.router, prefix="/api/certificate", tags=["Certificates"])
 app.include_router(routes_certificate.router, prefix="/api/certificates", include_in_schema=False)
 app.include_router(routes_verify.router, prefix="/api/verify", tags=["Verification"])
+app.include_router(verification_jobs.router, prefix="/api/verify", tags=["Verification jobs"])
 app.include_router(routes_ocr.router, prefix="/api/ocr", tags=["OCR"])
 app.include_router(routes_cross_verify.router, prefix="/api/cross-verify", tags=["Platform records"])
 app.include_router(routes_apisetu.router, prefix="/api/apisetu", tags=["DigiLocker sandbox"])

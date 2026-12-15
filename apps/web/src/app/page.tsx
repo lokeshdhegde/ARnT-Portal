@@ -2,17 +2,18 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { UploadCloud, Search, Fingerprint, Globe, RefreshCw, QrCode } from "lucide-react";
-import { api, ApiError, VerificationResult, DBRecord } from "@/lib/api";
+import { api, ApiError, VerificationResult, VerificationJob, DBRecord } from "@/lib/api";
 import { useRecords } from "@/context/RecordsContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useToast } from "@/context/ToastContext";
 import VerificationFlowVisualizer from "@/components/VerificationFlowVisualizer";
 import UploadZone, { UploadState } from "@/components/UploadZone";
 import DocumentPreview from "@/components/DocumentPreview";
-import EngineSelect from "@/components/EngineSelect";
 import VerificationResultCard from "@/components/VerificationResultCard";
 import dynamic from "next/dynamic";
 const QrScanner = dynamic(() => import("@/components/QrScanner"));
+
+const BATCH_HISTORY_KEY = "artportal_verification_jobs";
 
 type Tab = "upload" | "id" | "hash" | "url" | "scan";
 
@@ -79,6 +80,74 @@ export default function HomePage() {
   const [urlInput, setUrlInput] = useState("");
   const [isQuerying, setIsQuerying] = useState(false);
   const [isReverifying, setIsReverifying] = useState(false);
+
+  const [batchJob, setBatchJob] = useState<VerificationJob | null>(null);
+  const [jobHistory, setJobHistory] = useState<string[]>([]);
+  const [batchActionPending, setBatchActionPending] = useState(false);
+  useEffect(() => {
+    let active = true;
+    try {
+      const ids = JSON.parse(localStorage.getItem(BATCH_HISTORY_KEY) || "[]") as string[];
+      setJobHistory(ids);
+      if (ids[0]) {
+        void api.getVerificationJob(ids[0]).then(job => {
+          if (active) setBatchJob(current => current ?? job);
+        }).catch(() => {});
+      }
+    } catch { localStorage.removeItem(BATCH_HISTORY_KEY); }
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!batchJob || batchJob.status === "done") return;
+    const timer = setInterval(() => {
+      void api.getVerificationJob(batchJob.id).then(job => {
+        setBatchJob(current => current?.id === job.id ? job : current);
+        if (job.status === "done") void refreshRecords(true);
+      }).catch(() => {});
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [batchJob?.id, batchJob?.status, refreshRecords]);
+
+  const runBatchAction = async (action: () => Promise<void>, errorTitle: string) => {
+    setBatchActionPending(true);
+    try {
+      await action();
+    } catch (err) {
+      showToast(errorTitle, errorText(err, "Try again."), "error");
+    } finally {
+      setBatchActionPending(false);
+    }
+  };
+
+  const clearBatchHistory = async () => {
+    const jobs = await Promise.all(jobHistory.map(async id => {
+      try {
+        return await api.getVerificationJob(id);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null;
+        throw err;
+      }
+    }));
+    const removableIds = new Set(jobHistory.filter((_, index) => {
+      const job = jobs[index];
+      return !job || (job.status === "done" &&
+        !job.files.some(file => file.status === "queued" || file.status === "processing"));
+    }));
+    if (!removableIds.size) {
+      showToast("No completed batches to clear", "Active batches stay in the list.", "info");
+      return;
+    }
+
+    const remainingJob = jobs.find(job => job && !removableIds.has(job.id)) ?? null;
+    setJobHistory(previous => {
+      const ids = previous.filter(id => !removableIds.has(id));
+      if (ids.length) localStorage.setItem(BATCH_HISTORY_KEY, JSON.stringify(ids));
+      else localStorage.removeItem(BATCH_HISTORY_KEY);
+      return ids;
+    });
+    setBatchJob(current => current && removableIds.has(current.id) ? remainingJob : current);
+    showToast("Batch history cleared", "Completed batches were removed from this browser.", "success");
+  };
 
   const [queue, setQueue] = useState<Array<{file: File; status: string; data?: VerificationResult; error?: string}>>([]);
   const [queueRunning, setQueueRunning] = useState(false);
@@ -163,6 +232,29 @@ export default function HomePage() {
 
   const handleSelectedFiles = async (files: File[]) => {
     if (queueLock.current || isReverifying || !files.length) return;
+    if (files.length > 1 && settings.multiPdfUpload) {
+      if (files.length > 20 || files.some(file => file.size === 0 || file.size > 25 * 1024 * 1024 || !/\.pdf$/i.test(file.name))) {
+        showToast("Invalid batch", "Choose up to 20 nonempty PDFs, each up to 25 MB.", "warning");
+        return;
+      }
+      queueLock.current = true;
+      try {
+        const job = await api.createVerificationJob(files, settings.extractionEngine, settings.freshCertificateChecks);
+        setJobHistory(previous => {
+          const ids = [job.id, ...previous.filter(id => id !== job.id)].slice(0, 10);
+          localStorage.setItem(BATCH_HISTORY_KEY, JSON.stringify(ids));
+          return ids;
+        });
+        setBatchJob(job);
+        setQueue([]);
+        showToast("Batch started", "Verification continues after you leave this page.", "success");
+      } catch (err) {
+        showToast("Batch upload failed", errorText(err, "Could not start verification."), "error");
+      } finally {
+        queueLock.current = false;
+      }
+      return;
+    }
     if (files.length > 20) { showToast("Too many files", "Select up to 20 PDFs at a time.", "warning"); return; }
     queueLock.current = true;
     stopQueue.current = false;
@@ -402,11 +494,68 @@ export default function HomePage() {
           ))}
         </div>
 
-        {(activeTab === "upload" || activeTab === "url") && <EngineSelect />}
-
         {/* Tab 1: Split Document Upload Workspace */}
         {activeTab === "upload" && (
           <div>
+            {batchJob && <div className="mb-5 rounded-2xl border border-yellow-400/20 bg-[var(--bg-raised)] p-4 space-y-3">
+              <div className="flex justify-between gap-3 items-center"><h3 className="text-sm font-bold">Background batch · {batchJob.files.filter(item => !["queued", "processing"].includes(item.status)).length}/{batchJob.files.length}</h3><span className="text-xs text-yellow-400">{batchJob.status}</span></div>
+              <p className="text-xs text-zinc-400">Files verify one by one. You can leave and return to this page.</p>
+              {jobHistory.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto text-xs">
+                  {jobHistory.map((id, index) => (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={batchActionPending}
+                      className={id === batchJob.id ? "text-yellow-400" : "text-zinc-400"}
+                      onClick={() => void runBatchAction(async () => {
+                        setBatchJob(await api.getVerificationJob(id));
+                      }, "Job unavailable")}
+                    >
+                      Batch {jobHistory.length - index}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-3 text-xs">
+                {batchJob.status !== "done" && (
+                  <button
+                    type="button"
+                    disabled={batchActionPending}
+                    className="text-yellow-400 disabled:opacity-50"
+                    onClick={() => void runBatchAction(async () => {
+                      const job = await api.cancelVerificationJob(batchJob.id);
+                      setBatchJob(current => current?.id === job.id ? job : current);
+                    }, "Cancel failed")}
+                  >
+                    Cancel remaining
+                  </button>
+                )}
+                {batchJob.status === "done" && batchJob.files.some(item => item.status === "error") && (
+                  <button
+                    type="button"
+                    disabled={batchActionPending}
+                    className="text-yellow-400 disabled:opacity-50"
+                    onClick={() => void runBatchAction(async () => {
+                      const job = await api.retryVerificationJob(batchJob.id);
+                      setBatchJob(current => current?.id === job.id ? job : current);
+                    }, "Retry failed")}
+                  >
+                    Retry failed files
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={batchActionPending}
+                  className="text-zinc-400 hover:text-white disabled:opacity-50"
+                  title="Remove completed batches from this browser"
+                  onClick={() => void runBatchAction(clearBatchHistory, "Could not clear batch history")}
+                >
+                  Clear batch history
+                </button>
+              </div>
+              <ul className="space-y-2 max-h-64 overflow-y-auto">{batchJob.files.map((item,index) => <li key={index} className="flex justify-between gap-3 text-xs border-t border-white/5 pt-2"><div className="min-w-0"><p className="truncate">{index+1}. {item.name}</p>{item.error && <p className="text-rose-400">{item.error}</p>}</div><div className="flex gap-3 shrink-0"><span className={item.verdict === "VERIFIED" ? "text-emerald-400" : "text-zinc-400"}>{item.verdict || item.status}</span>{item.record_id && <a className="text-yellow-400" href={`/verify/${encodeURIComponent(item.record_id)}`}>View</a>}</div></li>)}</ul>
+            </div>}
             {queue.length > 0 && <div className="mb-5 rounded-2xl border border-white/10 bg-[var(--bg-raised)] p-4 space-y-3">
               <div className="flex justify-between gap-3 items-center"><h3 className="text-sm font-bold">Upload queue · {queue.filter(item => !["Queued", "Verifying"].includes(item.status)).length}/{queue.length}</h3>
                 {queueRunning && <button type="button" onClick={() => { stopQueue.current = true; }} className="text-xs text-yellow-400">Cancel remaining</button>}</div>

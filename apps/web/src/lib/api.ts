@@ -47,6 +47,21 @@ export interface ComparisonRow {
   match: boolean | null;
 }
 
+export interface VerificationJob {
+  id: string;
+  status: "queued" | "running" | "done";
+  created_at: string;
+  updated_at: string;
+  files: Array<{name:string; status:string; verdict?:string; record_id?:string; doc_hash?:string; error?:string}>;
+}
+
+export interface CredentialConflict {
+  platform: string;
+  issuer_id: string;
+  count: number;
+  documents: Array<{doc_hash:string; record_id?:string; filename?:string; name?:string; course?:string; verdict?:string}>;
+}
+
 export interface VerificationResult {
   verdict: "VERIFIED" | "SUSPICIOUS" | "FAKE" | "FORGED" | "REVOKED" | "UNVERIFIED" | "NOT_FOUND" | string;
   verdict_code?: number;
@@ -507,6 +522,30 @@ class ApiService {
       method: "POST",
       ...fileBody({ file, engine, force_recheck: String(forceRecheck) }),
     });
+  }
+
+  async createVerificationJob(files: File[], engine: string, fresh: boolean): Promise<VerificationJob> {
+    const body = new FormData();
+    for (const file of files) body.append("files", file);
+    body.append("engine", engine);
+    body.append("fresh", String(fresh));
+    return this.request<VerificationJob>(`/verify/jobs`, {method:"POST", body});
+  }
+
+  async getVerificationJob(id: string): Promise<VerificationJob> {
+    return this.request<VerificationJob>(`/verify/jobs/${encodeURIComponent(id)}`);
+  }
+
+  async retryVerificationJob(id: string): Promise<VerificationJob> {
+    return this.request<VerificationJob>(`/verify/jobs/${encodeURIComponent(id)}/retry`, {method:"POST"});
+  }
+
+  async cancelVerificationJob(id: string): Promise<VerificationJob> {
+    return this.request<VerificationJob>(`/verify/jobs/${encodeURIComponent(id)}/cancel`, {method:"POST"});
+  }
+
+  async getCredentialConflicts(): Promise<{alerts:CredentialConflict[]; total:number}> {
+    return this.request(`/verify/conflicts`);
   }
 
   // Photo, screenshot or PDF containing a QR code; the API decodes it and verifies what it points to

@@ -129,6 +129,10 @@ def persist_upload_result(db, content, filename, result, engine="rapidocr", scop
     db.upload_documents.update_one({"_id": digest}, {"$set": {
         "record_id": record["cert_id"], "filename": filename, "engine": engine,
         "scope": scope, "result": snapshot, "checked_at": now,
+        "claimed_cert_id": (result.get("extracted_fields") or {}).get("cert_id"),
+        "claimed_platform": (result.get("extracted_fields") or {}).get("platform"),
+        "printed_name": (result.get("extracted_fields") or {}).get("printed_fields", result.get("extracted_fields") or {}).get("name"),
+        "printed_course": (result.get("extracted_fields") or {}).get("printed_fields", result.get("extracted_fields") or {}).get("course"),
     }, "$setOnInsert": {"created_at": now}}, upsert=True)
     return {**result, "doc_hash": digest, "record_id": record["cert_id"],
             "persisted_record": jsonable(record), "saved_to_db": True, "verification_scope": scope}
