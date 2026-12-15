@@ -13,6 +13,18 @@ Academic certificate verification and institution course-group issuing, with loc
 - Issue course-group certificates to up to 200 students from a CSV roster and an editable DOCX template. Each student receives a separate document, certificate ID, file hash, and blockchain anchor; batches support ZIP download and safe retries.
 - Customize Obsidian Gold backgrounds, homepage text, and an optional announcement banner.
 
+## Screenshots
+
+**Verification workspace**
+
+[![ARTPortal homepage with the verification pipeline and upload area](docs/screenshots/verification-home.jpg)](docs/screenshots/verification-home.jpg)
+
+| Sample verification result | Verification settings |
+| --- | --- |
+| [![Synthetic credential with the audit verdict and ledger details](docs/screenshots/credential-verification.jpg)](docs/screenshots/credential-verification.jpg) | [![Settings for the OCR engine, multiple PDF uploads, and fresh checks](docs/screenshots/verification-settings.jpg)](docs/screenshots/verification-settings.jpg) |
+
+The sample verification result uses synthetic data.
+
 ## Requirements
 
 The primary local setup targets macOS with Node.js, Python 3.12, MongoDB, and Tesseract. `setup.sh` installs the required tools and dependencies. The optional MLX semantic reader requires Apple Silicon; other systems retain local OCR.
