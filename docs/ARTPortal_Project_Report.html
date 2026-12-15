@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ARTPortal | Project Report</title>
+  <style>
+    :root {
+      --canvas: #f0efeb;
+      --paper: #fffefa;
+      --ink: #222722;
+      --muted: #4f5a53;
+      --line: #dcded5;
+      --green: #244b39;
+      --wash: #ebf1e9;
+      --gold: #ead5a0;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: 18px; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main {
+      width: min(1020px, calc(100% - 40px));
+      margin: 30px auto;
+      background: var(--paper);
+      border: 1px solid var(--line);
+    }
+    .hero { background: #202d25; color: #fffefa; padding: 36px 52px 41px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+    .kicker { margin: 0; font-size: .76rem; font-weight: 750; color: var(--gold); text-transform: uppercase; letter-spacing: .1em; }
+    button {
+      font: inherit;
+      font-size: .8rem;
+      color: inherit;
+      border: 1px solid #849184;
+      border-radius: 5px;
+      padding: 4px 10px;
+      background: transparent;
+      cursor: pointer;
+    }
+    button:hover { background: #34443a; }
+    a:focus-visible, button:focus-visible { outline: 2px solid #997124; outline-offset: 3px; }
+    h1, h2 { font-family: Georgia, "Times New Roman", serif; line-height: 1.12; }
+    h1 { margin: 10px 0 0; font-size: clamp(3rem, 7.5vw, 5.2rem); letter-spacing: -.05em; }
+    .subtitle { margin: 7px 0 15px; font-size: clamp(1rem, 2vw, 1.24rem); font-weight: 650; }
+    .hero p:last-child { max-width: 63ch; margin: 0; color: #e1e9e1; }
+    nav {
+      display: flex; flex-wrap: wrap; gap: 6px 24px;
+      padding: 11px 52px; border-bottom: 1px solid var(--line); background: var(--wash);
+    }
+    nav a { color: var(--green); font-size: .85rem; text-underline-offset: 3px; }
+    article { padding: 8px 52px 31px; }
+    .chapter { padding: 29px 0; border-bottom: 1px solid var(--line); }
+    .chapter:last-child { border-bottom: 0; padding-bottom: 0; }
+    h2 { margin: 0 0 12px; color: var(--green); font-size: clamp(1.85rem, 3.8vw, 2.6rem); letter-spacing: -.035em; }
+    h3 { margin: 18px 0 5px; font-size: 1.06rem; }
+    p { margin: 0 0 11px; }
+    .roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 13px 0 16px; }
+    .role { padding: 10px 13px; border: 1px solid var(--line); border-radius: 5px; }
+    .role strong { display: block; }
+    .role span { color: var(--muted); font-size: .91rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .91rem; }
+    th, td { padding: 7px 9px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    thead th { color: var(--green); background: var(--wash); }
+    tbody th { width: 34%; font-weight: 670; }
+    td { color: var(--muted); }
+    .steps { margin: 10px 0 13px; padding-left: 1.45em; }
+    .steps li { padding-left: 4px; margin-bottom: 7px; }
+    .steps li::marker { color: var(--green); font-weight: 750; }
+    .example { margin: 14px 0 0; padding: 10px 13px; border-left: 3px solid var(--green); background: var(--wash); }
+    .example p { margin: 0; }
+    .notes { padding-left: 1.25em; margin: 5px 0 0; }
+    .notes li { margin-bottom: 4px; }
+    code {
+      font: .87em ui-monospace, SFMono-Regular, Consolas, monospace;
+      overflow-wrap: anywhere; background: var(--wash); padding: .12em .28em; border-radius: 3px;
+    }
+    .run { font-size: .91rem; }
+    @media (max-width: 680px) {
+      main { width: 100%; margin: 0; border-left: 0; border-right: 0; }
+      .hero, nav, article { padding-left: 19px; padding-right: 19px; }
+      .hero { padding-top: 25px; padding-bottom: 26px; }
+      .roles { grid-template-columns: 1fr; }
+      .chapter { padding: 23px 0; }
+      th, td { padding: 6px; }
+    }
+    @page { size: A4; margin: 15mm; }
+    @media print {
+      body { background: white; font-size: 10.5pt; line-height: 1.42; }
+      main { width: auto; margin: 0; border: 0; }
+      .hero { background: white; color: var(--ink); padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+      .hero .kicker { color: var(--green); }
+      .hero p:last-child { color: var(--muted); }
+      nav, button { display: none; }
+      article { padding: 0; }
+      h1 { font-size: 36pt; }
+      h2 { font-size: 22pt; }
+      .chapter { padding: 15px 0 0; border: 0; }
+      .chapter + .chapter { break-before: page; }
+      .roles { grid-template-columns: 1fr 1fr; }
+      h2, h3 { break-after: avoid; }
+      tr, li, .role, .example { break-inside: avoid; }
+      .example, thead th { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <div class="toolbar">
+        <p class="kicker">Project report</p>
+        <button type="button" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+      <h1>ARTPortal</h1>
+      <p class="subtitle">Academic Records and Transcript Portal</p>
+      <p>ARTPortal checks whether academic certificates match the records of the organizations that issued them. It also gives institutions a way to issue certificates, manage student portfolios, and provide a link for others to verify a credential.</p>
+    </header>
+
+    <nav aria-label="Report sections">
+      <a href="#overview">Project and tech stack</a>
+      <a href="#verification">How verification works</a>
+      <a href="#issuing">Issuing and storing certificates</a>
+    </nav>
+
+    <article>
+      <section class="chapter" id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Project and tech stack</h2>
+        <p>An uploaded certificate may look convincing even when someone has changed the recipient or course. ARTPortal reads those details from the file, compares them with evidence from the issuer, and shows which fields agree.</p>
+
+        <div class="roles" aria-label="Who uses ARTPortal">
+          <div class="role"><strong>Public visitors</strong><span>Check a certificate by upload, QR, ID, hash, or issuer link.</span></div>
+          <div class="role"><strong>Students</strong><span>View records linked to their student ID or email.</span></div>
+          <div class="role"><strong>Institutions</strong><span>Issue certificates and group verified credentials by student.</span></div>
+          <div class="role"><strong>Admins and verifiers</strong><span>Admins manage records. Verifiers look up candidates and review the available evidence.</span></div>
+        </div>
+
+        <h3>What each technology does</h3>
+        <table>
+          <thead><tr><th scope="col">Technology</th><th scope="col">Role in the project</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Next.js, React, TypeScript, Tailwind CSS</th><td>Build and style the website, including the upload screen, Records, and institution portal.</td></tr>
+            <tr><th scope="row">Python, FastAPI, Uvicorn</th><td>Run the backend that receives requests, applies verification rules, and returns results to the website.</td></tr>
+            <tr><th scope="row">MongoDB, PyMongo, GridFS</th><td>Store accounts, certificate records and job status. PyMongo connects Python to the database, and GridFS stores file bytes.</td></tr>
+            <tr><th scope="row">PyMuPDF, RapidOCR, Tesseract</th><td>Read text and links embedded in PDFs. For scans and images, RapidOCR runs locally through ONNX Runtime, with Tesseract as another reader.</td></tr>
+            <tr><th scope="row">Qwen3 1.7B, MLX</th><td>Optionally interpret OCR text on Apple Silicon when layout rules leave the main name or course unclear.</td></tr>
+            <tr><th scope="row">Python Requests, ZXing, Node.js</th><td>Retrieve public issuer records, decode QR codes, and run the JSON-LD signature check for supported Infosys credentials.</td></tr>
+            <tr><th scope="row">SHA-256, Solidity, Web3.py, py-evm</th><td>Create fingerprints and store them in an Ethereum smart contract running locally inside the API.</td></tr>
+            <tr><th scope="row">Argon2 and JWT</th><td>Hash account passwords and identify signed-in users so the API can check their roles.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="chapter" id="verification" aria-labelledby="verification-title">
+        <h2 id="verification-title">How verification works</h2>
+        <ol class="steps">
+          <li><strong>Fingerprint the upload.</strong> The backend calculates a SHA-256 hash from the file bytes. It checks the registry and ledger for an eligible match or revocation before doing more work.</li>
+          <li><strong>Read the document.</strong> The backend extracts selectable PDF text and links, uses OCR on scans or images, and attempts to decode QR codes. It looks for the candidate, course, issuer, and credential ID.</li>
+          <li><strong>Resolve unclear fields.</strong> Layout rules use surrounding text to find the main award details. When available, local Qwen can help pick the right text span. A missing field can stay blank. A printed course period, for example, leaves the issue date blank.</li>
+          <li><strong>Check evidence from the issuer.</strong> The backend retrieves a public issuer record, checks a signed QR, or compares the upload with the institution registry. It compares the name and course read from the file with the issuer evidence, plus a score when both sides provide one.</li>
+          <li><strong>Save the result.</strong> The result shows the comparison and the rule behind the verdict. The original upload and result are retained for review, including uploads that remain unverified.</li>
+        </ol>
+
+        <h3>How the issuer checks differ</h3>
+        <table>
+          <thead><tr><th scope="col">Issuer</th><th scope="col">Evidence read by the backend</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Coursera</th><td>Coursera’s certificate PDF or public verification page.</td></tr>
+            <tr><th scope="row">Udemy</th><td>The public certificate image for the UC identifier. The backend reads that image with local OCR.</td></tr>
+            <tr><th scope="row">NPTEL</th><td>The certificate image embedded in NPTEL’s verification page. The backend also compares the score when available.</td></tr>
+            <tr><th scope="row">Credly</th><td>The public badge page’s metadata, which identifies the badge, issuer, and recipient.</td></tr>
+            <tr><th scope="row">Infosys</th><td>The QR’s signed recipient and course claims. A local verifier checks the Ed25519 signature with the pinned Infosys key.</td></tr>
+          </tbody>
+        </table>
+
+        <aside class="example" aria-label="Example verification result">
+          <p><strong>Example.</strong> If a real badge link belongs to a different candidate than the name printed on the upload, the result is <strong>Forged</strong>. A different printed course is <strong>Suspicious</strong>. If the issuer cannot be reached or the required fields cannot be compared, the result stays <strong>Unverified</strong>.</p>
+        </aside>
+        <p style="margin: 11px 0 0;">A link or QR check verifies its own evidence. A document upload lets ARTPortal also compare the details printed on that file.</p>
+      </section>
+
+      <section class="chapter" id="issuing" aria-labelledby="issuing-title">
+        <h2 id="issuing-title">Issuing and storing certificates</h2>
+
+        <h3>Issuing for a student or a whole course</h3>
+        <p>An institution can issue one certificate, attach its own PDF or Word original, or enter course details and upload a CSV roster with a DOCX template. The backend checks the roster and template, then creates a separate document, certificate ID, and verification link for each student.</p>
+        <p>Institutions can download the whole course batch as a ZIP and resume an incomplete batch. They can also link verified external certificates to a student’s portfolio while keeping the original issuer on the record.</p>
+
+        <h3>What the blockchain records</h3>
+        <p>The backend anchors a fingerprint of the issued fields, including the file hash when an original is supplied. On a later check, the fingerprint helps detect changes to those fields or the original file. The contract can also mark an issued record revoked.</p>
+        <p>The Ethereum chain runs locally inside the backend. The student’s name, course details, and actual documents are stored in MongoDB and GridFS.</p>
+
+        <h3>Working with batches and previous results</h3>
+        <p>Users can enable uploads of up to 20 PDFs in <strong>Settings → Verification Engine</strong>. The API queues the batch and handles the PDFs one by one. The same settings area holds the OCR choice. A fresh check can rerun eligible uploads, and the Records page keeps their results available.</p>
+
+        <h3>Practical limits</h3>
+        <ul class="notes">
+          <li>A blurry scan or unfamiliar layout can leave the name or course unreadable.</li>
+          <li>Public issuer checks depend on the issuer page or document being available.</li>
+          <li>The DigiLocker / API Setu feature runs as a sandbox simulation.</li>
+        </ul>
+
+        <h3>Running the local project</h3>
+        <p class="run">On macOS, run <code>./setup.sh</code> and <code>./ARTPortal.command start</code>. Open the portal at <code>http://localhost:3000</code> or the API documentation at <code>http://localhost:5001/docs</code>.</p>
+      </section>
+    </article>
+  </main>
+</body>
+</html>
